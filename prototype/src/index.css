@@ -1,0 +1,279 @@
+:root {
+  --brand-primary: #0f766e;
+  --brand-primary-light: #f0fdfa;
+  --surface-bg: #f4f7f8;
+  --surface-card: #ffffff;
+  --border-subtle: #e5eceb;
+  --text-primary: #142423;
+  --text-secondary: #526664;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-block-size: 100dvh;
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+  font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible skip link */
+.skip-link {
+  position: absolute;
+  inset-block-start: -48px;
+  inset-inline-start: 12px;
+  z-index: 2000;
+  background: var(--brand-primary);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: inset-block-start 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  inset-block-start: 12px;
+  outline: 3px solid #14b8a6;
+  outline-offset: 2px;
+}
+
+/* Calendar cell styling */
+.mm-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mm-calendar-day {
+  min-block-size: 98px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+  font: inherit;
+  color: inherit;
+}
+
+.mm-calendar-day:hover {
+  border-color: #0f766e;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.1);
+}
+
+.mm-calendar-day:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.mm-calendar-day.is-selected {
+  border: 2px solid #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+
+.mm-calendar-day.is-other-month {
+  opacity: 0.45;
+  background: #f9fbfb;
+}
+
+/* Room Map visual cards */
+.mm-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+
+.mm-room-tile {
+  position: relative;
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  font: inherit;
+}
+
+.mm-room-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.mm-room-tile:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.mm-room-tile.is-selected {
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.28);
+  border-color: #0f766e !important;
+}
+
+.mm-corridor {
+  margin-block: 14px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #f1f5f9,
+    #f1f5f9 10px,
+    #e2e8f0 10px,
+    #e2e8f0 20px
+  );
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.08em;
+}
+
+/* Timeline / Availability Grid */
+.mm-timeline-scroll {
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.mm-timeline-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  min-inline-size: 860px;
+}
+
+.mm-timeline-table th,
+.mm-timeline-table td {
+  border-bottom: 1px solid #eef2f2;
+  border-right: 1px solid #f1f5f5;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.mm-timeline-sticky-col {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: #fff;
+  min-inline-size: 150px;
+  max-inline-size: 160px;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.04);
+}
+
+.mm-timeline-header-cell {
+  background: #f8fafb;
+  padding: 8px 4px !important;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  min-inline-size: 62px;
+}
+
+.mm-timeline-cell {
+  height: 44px;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.mm-timeline-cell:hover {
+  background-color: #f0fdfa;
+}
+
+.mm-timeline-cell.is-selecting {
+  background-color: #ccfbf1 !important;
+  outline: 1px dashed #0f766e;
+}
+
+.mm-timeline-bar {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-start: 3px;
+  z-index: 2;
+  border-radius: 6px;
+  padding-inline: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  transition: filter 0.12s ease, transform 0.12s ease;
+}
+
+.mm-timeline-bar:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+  z-index: 4;
+}
+
+.mm-timeline-bar.is-tentative {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.18),
+    rgba(255, 255, 255, 0.18) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+.mm-timeline-block {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-start: 3px;
+  z-index: 2;
+  border-radius: 6px;
+  padding-inline: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #e2e8f0,
+    #e2e8f0 6px,
+    #cbd5e1 6px,
+    #cbd5e1 12px
+  );
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Scrollable side panels */
+.mm-side-scroll {
+  max-block-size: calc(100dvh - 180px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 992px) {
+  .mm-side-scroll {
+    max-block-size: none;
+  }
+}
