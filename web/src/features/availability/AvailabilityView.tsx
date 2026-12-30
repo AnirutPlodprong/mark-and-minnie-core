@@ -32,7 +32,7 @@ import {
   getDaySummary,
   isDateInRange,
   rangesOverlap,
-} from '@/utils/bookingUtils';
+} from '@/utils';
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;

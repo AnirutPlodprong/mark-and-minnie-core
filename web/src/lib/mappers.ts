@@ -1,13 +1,26 @@
 import dayjs from 'dayjs';
-import { AuditLog, Booking, PackageItem, Room, RoomBlock, User } from '@/types';
+import type {
+  AuditLog,
+  Booking,
+  DbAuditLogRow,
+  DbBookingRoomRow,
+  DbBookingRow,
+  DbPackageRow,
+  DbRoomBlockRow,
+  DbRoomRow,
+  DbUserRow,
+  PackageItem,
+  Room,
+  RoomBlock,
+  User,
+} from '@/types';
 
 export function formatBangkokTimestamp(ts?: string | null): string {
   if (!ts) return '';
   return dayjs(ts).format('YYYY-MM-DD HH:mm');
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapUser(row: any): User {
+export function mapUser(row: DbUserRow): User {
   return {
     id: Number(row.id),
     username: row.username,
@@ -19,8 +32,7 @@ export function mapUser(row: any): User {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapRoom(row: any): Room {
+export function mapRoom(row: DbRoomRow): Room {
   return {
     id: Number(row.id),
     code: row.code,
@@ -37,8 +49,7 @@ export function mapRoom(row: any): Room {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapPackage(row: any): PackageItem {
+export function mapPackage(row: DbPackageRow): PackageItem {
   return {
     id: Number(row.id),
     name: row.name,
@@ -48,8 +59,7 @@ export function mapPackage(row: any): PackageItem {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapBooking(row: any, userMap: Map<number, string>): Booking {
+export function mapBooking(row: DbBookingRow, userMap: Map<number, string>): Booking {
   const bookingRooms = Array.isArray(row.booking_rooms) ? row.booking_rooms : [];
   return {
     id: Number(row.id),
@@ -65,8 +75,7 @@ export function mapBooking(row: any, userMap: Map<number, string>): Booking {
     color: row.color || '#2563EB',
     note: row.note || '',
     cancelReason: row.cancel_reason || null,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rooms: bookingRooms.map((br: any) => ({
+    rooms: bookingRooms.map((br: DbBookingRoomRow) => ({
       roomId: Number(br.room_id),
       guestsInRoom: br.guests_in_room ?? null,
     })),
@@ -77,8 +86,7 @@ export function mapBooking(row: any, userMap: Map<number, string>): Booking {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapRoomBlock(row: any, userMap: Map<number, string>): RoomBlock {
+export function mapRoomBlock(row: DbRoomBlockRow, userMap: Map<number, string>): RoomBlock {
   return {
     id: Number(row.id),
     roomId: Number(row.room_id),
@@ -89,8 +97,7 @@ export function mapRoomBlock(row: any, userMap: Map<number, string>): RoomBlock 
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapAuditLog(row: any): AuditLog {
+export function mapAuditLog(row: DbAuditLogRow): AuditLog {
   return {
     id: Number(row.id),
     user: row.username || 'system',

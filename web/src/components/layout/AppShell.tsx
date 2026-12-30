@@ -1,25 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Avatar,
   Badge,
   Button,
-  ConfigProvider,
   Dropdown,
-  Form,
-  Input,
   Layout,
   Menu,
-  Modal,
   Space,
   Spin,
   Tag,
   Typography,
   message,
 } from 'antd';
-import thTH from 'antd/locale/th_TH';
 import {
   AppstoreOutlined,
   BarChartOutlined,
@@ -37,68 +32,28 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
-import { AuditLog, Booking, PackageItem, Room, RoomBlock, User } from '@/types';
-import { SessionPayload } from '@/lib/auth';
-import { CalendarView } from './CalendarView';
-import { RoomMapView } from './RoomMapView';
-import { AvailabilityView } from './AvailabilityView';
-import { BookingsListView } from './BookingsListView';
-import { ReportsView } from './ReportsView';
-import { SettingsView } from './SettingsView';
-import { BookingDetailDrawer } from './BookingDetailDrawer';
-import { BookingFormInitial, BookingFormModal, BookingFormPayload } from './BookingFormModal';
+import type { RoomLayoutItem, SessionPayload } from '@/types';
+import { PAGE_META, type NavKey } from '@/config/navigation';
+import { api } from '@/lib/api-client';
+import { useBookingData } from '@/hooks/useBookingData';
+import { ChangePasswordModal } from './ChangePasswordModal';
+import { CalendarView } from '@/features/calendar/CalendarView';
+import { RoomMapView } from '@/features/room-map/RoomMapView';
+import { AvailabilityView } from '@/features/availability/AvailabilityView';
+import { BookingsListView } from '@/features/bookings/BookingsListView';
+import { BookingDetailDrawer } from '@/features/bookings/BookingDetailDrawer';
+import {
+  BookingFormModal,
+  type BookingFormInitial,
+  type BookingFormPayload,
+} from '@/features/bookings/BookingFormModal';
+import { ReportsView } from '@/features/reports/ReportsView';
+import { SettingsView } from '@/features/settings/SettingsView';
 
 dayjs.locale('th');
 
 const { Header, Sider, Content } = Layout;
 const { Text, Title } = Typography;
-
-type NavKey = 'calendar' | 'room-map' | 'availability' | 'bookings' | 'reports' | 'settings';
-
-const PAGE_META: Record<NavKey, { title: string; subtitle: string }> = {
-  calendar: {
-    title: 'ปฏิทินการเข้าพัก (Calendar View)',
-    subtitle: 'คลิกวันที่เพื่อดูกลุ่มผู้เข้าพัก ห้องที่ใช้ และห้องที่ยังว่าง',
-  },
-  'room-map': {
-    title: 'ผังห้องพัก (Room Map View)',
-    subtitle: 'เลือกอาคารและชั้น คลิกห้องเพื่อดูตารางจอง หรือจัดตำแหน่งผังแบบ Drag & Drop',
-  },
-  availability: {
-    title: 'ตรวจสอบห้องว่าง (Availability / Timeline)',
-    subtitle: 'สลับดูแบบตาราง Timeline ตามห้อง หรือสรุปรายวัน พร้อมค้นหาตามจำนวนคน',
-  },
-  bookings: {
-    title: 'รายการจองทั้งหมด (Bookings)',
-    subtitle: 'ค้นหา ดูรายละเอียด แก้ไข คัดลอก หรือยกเลิกการจอง',
-  },
-  reports: {
-    title: 'รายงานผู้เข้าพักรายวัน (Reports)',
-    subtitle: 'สรุปยอดผู้เข้าพักตาม Package สำหรับฝ่ายต้อนรับและฝ่ายอาหาร',
-  },
-  settings: {
-    title: 'ตั้งค่าระบบและข้อมูลหลัก (Settings)',
-    subtitle: 'จัดการห้องพัก ปิดห้องชั่วคราว Package ผู้ใช้งาน และ Audit Log',
-  },
-};
-
-async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (res.status === 401 && typeof window !== 'undefined') {
-      window.location.href = '/login';
-    }
-    throw new Error(data.message || data.error || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
-  }
-  return data as T;
-}
 
 interface AppShellProps {
   initialUser: SessionPayload;
@@ -106,120 +61,49 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
   const router = useRouter();
-  const [user, setUser] = useState<SessionPayload>(initialUser);
+  const { user, loading, rooms, packages, bookings, roomBlocks, users, auditLogs, reload } =
+    useBookingData(initialUser);
+
   const [activeNav, setActiveNav] = useState<NavKey>('calendar');
   const [collapsed, setCollapsed] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [packages, setPackages] = useState<PackageItem[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [roomBlocks, setRoomBlocks] = useState<RoomBlock[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
-
   const [selectedBookingId, setSelectedBookingId] = useState<number | null>(null);
   const [formInitial, setFormInitial] = useState<BookingFormInitial | null>(null);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
-  const [pwdSaving, setPwdSaving] = useState(false);
-  const [pwdForm] = Form.useForm();
 
   const role = user.role;
   const selectedBooking = bookings.find((b) => b.id === selectedBookingId) ?? null;
-
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const data = await apiFetch<{
-        user: SessionPayload;
-        rooms: Room[];
-        packages: PackageItem[];
-        bookings: Booking[];
-        roomBlocks: RoomBlock[];
-        users: User[];
-        auditLogs: AuditLog[];
-      }>('/api/bootstrap');
-      setUser(data.user);
-      setRooms(data.rooms);
-      setPackages(data.packages);
-      setBookings(data.bookings);
-      setRoomBlocks(data.roomBlocks);
-      setUsers(data.users);
-      setAuditLogs(data.auditLogs);
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'โหลดข้อมูลไม่สำเร็จ');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   useEffect(() => {
     document.title = `${PAGE_META[activeNav].title} | Mark & Minnie Core`;
   }, [activeNav]);
 
   const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await api.auth.logout();
     router.push('/login');
     router.refresh();
   };
 
-  const handleChangePassword = async () => {
-    const vals = await pwdForm.validateFields();
-    setPwdSaving(true);
-    try {
-      await apiFetch('/api/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify(vals),
-      });
-      pwdForm.resetFields();
-      setPwdModalOpen(false);
-      message.success('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
-    } finally {
-      setPwdSaving(false);
-    }
-  };
-
   const handleBookingSubmit = async (data: BookingFormPayload, editId?: number) => {
     if (editId) {
-      const res = await apiFetch<{ id: number; bookingNo: string }>(`/api/bookings/${editId}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
+      const res = await api.bookings.update(editId, data);
       message.success(`บันทึกการแก้ไข ${res.bookingNo} เรียบร้อยแล้ว`);
-      await loadData(true);
+      await reload(true);
     } else {
-      const res = await apiFetch<{ id: number; bookingNo: string }>('/api/bookings', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
+      const res = await api.bookings.create(data);
       message.success(`บันทึกการจอง ${res.bookingNo} สำเร็จ!`);
-      await loadData(true);
+      await reload(true);
       setSelectedBookingId(res.id);
     }
   };
 
   const handleCancelBooking = async (bookingId: number, reason: string) => {
-    await apiFetch(`/api/bookings/${bookingId}/cancel`, {
-      method: 'PATCH',
-      body: JSON.stringify({ reason }),
-    });
-    await loadData(true);
+    await api.bookings.cancel(bookingId, reason);
+    await reload(true);
   };
 
-  const handleSaveRoomLayout = async (
-    items: Array<{ id: number; mapX: number; mapY: number; mapW: number; mapH: number }>
-  ) => {
-    await apiFetch('/api/rooms/layout', {
-      method: 'PATCH',
-      body: JSON.stringify({ items }),
-    });
-    await loadData(true);
+  const handleSaveRoomLayout = async (items: RoomLayoutItem[]) => {
+    await api.rooms.saveLayout(items);
+    await reload(true);
   };
 
   const menuItems = [
@@ -236,16 +120,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
   const activeTentativeCount = bookings.filter((b) => b.status === 'tentative').length;
 
   return (
-    <ConfigProvider
-      locale={thTH}
-      theme={{
-        token: {
-          colorPrimary: '#0f766e',
-          borderRadius: 8,
-          fontFamily: "'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        },
-      }}
-    >
+    <>
       <a href="#main-content" className="skip-link">
         ข้ามไปยังเนื้อหาหลัก
       </a>
@@ -377,7 +252,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
             </Space>
 
             <Space wrap size={10}>
-              <Button icon={<ReloadOutlined />} onClick={() => loadData(true)} title="รีเฟรชข้อมูล">
+              <Button icon={<ReloadOutlined />} onClick={() => reload(true)} title="รีเฟรชข้อมูล">
                 รีเฟรช
               </Button>
 
@@ -537,57 +412,36 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                     auditLogs={auditLogs}
                     currentUserId={user.userId}
                     onToggleRoomActive={async (room) => {
-                      await apiFetch(`/api/rooms/${room.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({ isActive: !room.isActive }),
-                      });
-                      await loadData(true);
+                      await api.rooms.toggleActive(room.id, !room.isActive);
+                      await reload(true);
                     }}
                     onAddRoom={async (room) => {
-                      await apiFetch('/api/rooms', {
-                        method: 'POST',
-                        body: JSON.stringify(room),
-                      });
-                      await loadData(true);
+                      await api.rooms.create(room);
+                      await reload(true);
                     }}
                     onTogglePackageActive={async (pkg) => {
-                      await apiFetch(`/api/packages/${pkg.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({ isActive: !pkg.isActive }),
-                      });
-                      await loadData(true);
+                      await api.packages.toggleActive(pkg.id, !pkg.isActive);
+                      await reload(true);
                     }}
                     onAddPackage={async (pkg) => {
-                      await apiFetch('/api/packages', {
-                        method: 'POST',
-                        body: JSON.stringify(pkg),
-                      });
-                      await loadData(true);
+                      await api.packages.create(pkg);
+                      await reload(true);
                     }}
                     onAddRoomBlock={async (block) => {
-                      await apiFetch('/api/room-blocks', {
-                        method: 'POST',
-                        body: JSON.stringify(block),
-                      });
-                      await loadData(true);
+                      await api.roomBlocks.create(block);
+                      await reload(true);
                     }}
                     onDeleteRoomBlock={async (blockId) => {
-                      await apiFetch(`/api/room-blocks/${blockId}`, { method: 'DELETE' });
-                      await loadData(true);
+                      await api.roomBlocks.remove(blockId);
+                      await reload(true);
                     }}
                     onAddUser={async (newUser) => {
-                      await apiFetch('/api/users', {
-                        method: 'POST',
-                        body: JSON.stringify(newUser),
-                      });
-                      await loadData(true);
+                      await api.users.create(newUser);
+                      await reload(true);
                     }}
                     onUpdateUser={async (userId, updates) => {
-                      await apiFetch(`/api/users/${userId}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify(updates),
-                      });
-                      await loadData(true);
+                      await api.users.update(userId, updates);
+                      await reload(true);
                     }}
                   />
                 )}
@@ -627,28 +481,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
         onSubmit={handleBookingSubmit}
       />
 
-      <Modal
-        title="เปลี่ยนรหัสผ่าน"
-        open={pwdModalOpen}
-        onCancel={() => setPwdModalOpen(false)}
-        onOk={handleChangePassword}
-        confirmLoading={pwdSaving}
-        okText="บันทึกรหัสผ่านใหม่"
-        cancelText="ยกเลิก"
-      >
-        <Form form={pwdForm} layout="vertical" style={{ marginTop: 12 }}>
-          <Form.Item name="currentPassword" label="รหัสผ่านเดิม" rules={[{ required: true }]}>
-            <Input.Password />
-          </Form.Item>
-          <Form.Item
-            name="newPassword"
-            label="รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)"
-            rules={[{ required: true }, { min: 6, message: 'อย่างน้อย 6 ตัวอักษร' }]}
-          >
-            <Input.Password />
-          </Form.Item>
-        </Form>
-      </Modal>
-    </ConfigProvider>
+      <ChangePasswordModal open={pwdModalOpen} onClose={() => setPwdModalOpen(false)} />
+    </>
   );
 };

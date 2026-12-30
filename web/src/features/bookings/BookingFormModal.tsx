@@ -23,7 +23,7 @@ import {
 import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { Booking, GROUP_COLORS, PackageItem, Room, RoomBlock } from '@/types';
-import { calcNights, getAvailableRoomsForRange } from '@/utils/bookingUtils';
+import { calcNights, getAvailableRoomsForRange } from '@/utils';
 
 const { Text } = Typography;
 

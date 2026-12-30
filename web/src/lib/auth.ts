@@ -1,18 +1,12 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { UserRole } from '@/types';
+import type { SessionPayload } from '@/types';
+
+export type { SessionPayload };
 
 export const SESSION_COOKIE_NAME = 'mm_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60; // 60 minutes (NFR-07)
-
-export interface SessionPayload {
-  userId: number;
-  username: string;
-  fullName: string;
-  role: UserRole;
-  department: string;
-}
 
 function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;

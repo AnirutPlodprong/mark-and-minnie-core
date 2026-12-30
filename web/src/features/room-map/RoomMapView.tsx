@@ -36,7 +36,7 @@ import {
   formatThaiFullDate,
   formatThaiMonthYear,
   getRoomStatusOnDate,
-} from '@/utils/bookingUtils';
+} from '@/utils';
 
 const { Text, Title } = Typography;
 const WEEKDAYS = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];

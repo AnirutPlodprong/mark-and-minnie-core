@@ -31,7 +31,7 @@ import {
 } from '@ant-design/icons';
 import { Dayjs } from 'dayjs';
 import { AuditLog, PackageItem, Room, RoomBlock, User } from '@/types';
-import { formatDateShort } from '@/utils/bookingUtils';
+import { formatDateShort } from '@/utils';
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;

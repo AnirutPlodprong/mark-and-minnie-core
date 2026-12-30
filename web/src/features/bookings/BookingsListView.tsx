@@ -21,7 +21,7 @@ import {
 } from '@ant-design/icons';
 import { Dayjs } from 'dayjs';
 import { Booking, PackageItem, Room, UserRole } from '@/types';
-import { calcNights, formatDateShort, rangesOverlap } from '@/utils/bookingUtils';
+import { calcNights, formatDateShort, rangesOverlap } from '@/utils';
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;

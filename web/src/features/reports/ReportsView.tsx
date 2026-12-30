@@ -25,7 +25,7 @@ import {
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { Booking, PackageItem, Room, RoomBlock } from '@/types';
-import { formatThaiFullDate, getDaySummary } from '@/utils/bookingUtils';
+import { formatThaiFullDate, getDaySummary } from '@/utils';
 
 const { Text, Title } = Typography;
 

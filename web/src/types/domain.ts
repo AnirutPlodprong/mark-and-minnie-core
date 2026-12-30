@@ -2,6 +2,16 @@ export type UserRole = 'admin' | 'staff';
 
 export type BookingStatus = 'confirmed' | 'tentative' | 'cancelled';
 
+export type AuditAction = 'create' | 'update' | 'cancel' | 'delete';
+
+export interface SessionPayload {
+  userId: number;
+  username: string;
+  fullName: string;
+  role: UserRole;
+  department: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -73,7 +83,7 @@ export interface RoomBlock {
 export interface AuditLog {
   id: number;
   user: string;
-  action: 'create' | 'update' | 'cancel' | 'delete';
+  action: AuditAction;
   entity: string;
   entityId?: number | null;
   entityLabel: string;
@@ -90,14 +100,3 @@ export interface RoomStatusInfo {
   booking?: Booking;
   block?: RoomBlock;
 }
-
-export const GROUP_COLORS = [
-  { label: 'น้ำเงิน', value: '#2563EB' },
-  { label: 'เขียวอมฟ้า', value: '#0D9488' },
-  { label: 'ม่วง', value: '#7C3AED' },
-  { label: 'ส้ม', value: '#D97706' },
-  { label: 'ชมพูเข้ม', value: '#DB2777' },
-  { label: 'คราม', value: '#4F46E5' },
-  { label: 'แดงอมส้ม', value: '#DC2626' },
-  { label: 'เขียวมรกต', value: '#059669' },
-] as const;

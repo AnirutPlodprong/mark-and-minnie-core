@@ -4,13 +4,39 @@
 
 ## โครงสร้างโปรเจกต์
 
-- `sql/` — ไฟล์ SQL สำหรับ Import เข้า PostgreSQL / Supabase (ไม่มี Hardcode Data ในโค้ดแอป)
-  - `01_schema.sql` — โครงสร้างตาราง, `btree_gist` Exclusion Constraint กันการจองซ้อน (`no_double_booking`), Indexes, RLS และ Transactional RPC Functions
-  - `02_seed_master.sql` — ข้อมูลตั้งต้น (ผู้ใช้งาน, ห้องพัก 20 ห้องพร้อมพิกัดผังเริ่มต้น, Package 4 รายการ)
-  - `03_seed_sample_bookings.sql` — ข้อมูลการจองตัวอย่าง ปิดห้องชั่วคราว และ Audit Log (ไม่จำเป็นต้องรันหากขึ้น Production จริง)
-- `web/` — แอปพลิเคชันจริง (Next.js Full-stack App Router + API Routes + Ant Design 5)
-- `prototype/` — ต้นแบบ UI เดิม (เก็บไว้เป็นอ้างอิง)
-- `Mark-and-Minnie_booking.md` — เอกสาร SRS และการออกแบบระบบ
+```text
+Mark-and-Minnie_core/
+├── docs/
+│   └── booking-spec.md              # เอกสาร SRS และการออกแบบระบบ
+├── sql/                             # ไฟล์ SQL สำหรับ Import เข้า PostgreSQL / Supabase
+│   ├── 01_schema.sql                # โครงสร้างตาราง, btree_gist กันจองซ้อน, Indexes, RLS, RPC
+│   ├── 02_seed_master.sql           # ข้อมูลตั้งต้น (ผู้ใช้, ห้องพัก 20 ห้อง, Package 4 รายการ)
+│   └── 03_seed_sample_bookings.sql  # ข้อมูลตัวอย่างสำหรับทดสอบ (ไม่ต้องรันบน Production)
+└── web/                             # Next.js 15 App Router Full-stack Application
+    └── src/
+        ├── app/                     # App Router Pages & REST API Route Handlers
+        │   ├── api/                 # API Endpoints (auth, bootstrap, bookings, rooms, packages, users, ...)
+        │   ├── login/               # หน้าเข้าสู่ระบบ
+        │   ├── globals.css
+        │   ├── layout.tsx
+        │   └── page.tsx
+        ├── components/              # Shared UI & Layout Components
+        │   ├── layout/              # AppShell, ChangePasswordModal
+        │   └── providers/           # AppThemeProvider (Ant Design ConfigProvider)
+        ├── features/                # Feature-based Domain Modules
+        │   ├── availability/        # AvailabilityView (Timeline / สรุปห้องว่างรายวัน)
+        │   ├── bookings/            # BookingsListView, BookingDetailDrawer, BookingFormModal
+        │   ├── calendar/            # CalendarView
+        │   ├── reports/             # ReportsView
+        │   ├── room-map/            # RoomMapView (Drag & Drop ผังห้อง)
+        │   └── settings/            # SettingsView (ห้อง, ปิดห้อง, Package, ผู้ใช้, Audit Log)
+        ├── config/                  # ค่าตั้งต้นระบบ (navigation.ts, theme.ts)
+        ├── constants/               # ค่าคงที่ทางธุรกิจ (colors.ts)
+        ├── hooks/                   # Custom React Hooks (useBookingData.ts)
+        ├── lib/                     # Core Libraries (api-client, auth, mappers, supabase)
+        ├── types/                   # TypeScript Types แยกหมวด (domain, api, database)
+        └── utils/                   # Pure Utility Functions (date, booking)
+```
 
 ## การนำเข้าข้อมูล SQL (Fresh Database)
 

@@ -2,9 +2,8 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Button, Card, ConfigProvider, Form, Input, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Typography } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import thTH from 'antd/locale/th_TH';
 
 const { Title, Text } = Typography;
 
@@ -37,25 +36,15 @@ export default function LoginPage() {
   };
 
   return (
-    <ConfigProvider
-      locale={thTH}
-      theme={{
-        token: {
-          colorPrimary: '#0f766e',
-          borderRadius: 8,
-          fontFamily: "'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif",
-        },
+    <div
+      style={{
+        minHeight: '100dvh',
+        display: 'grid',
+        placeItems: 'center',
+        padding: 20,
+        background: 'linear-gradient(145deg, #f0fdfa 0%, #f4f7f8 55%, #e6f4f1 100%)',
       }}
     >
-      <div
-        style={{
-          minHeight: '100dvh',
-          display: 'grid',
-          placeItems: 'center',
-          padding: 20,
-          background: 'linear-gradient(145deg, #f0fdfa 0%, #f4f7f8 55%, #e6f4f1 100%)',
-        }}
-      >
         <Card
           style={{
             width: '100%',
@@ -116,6 +105,5 @@ export default function LoginPage() {
           </Form>
         </Card>
       </div>
-    </ConfigProvider>
   );
 }

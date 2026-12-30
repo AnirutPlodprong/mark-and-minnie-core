@@ -25,7 +25,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { AuditLog, Booking, PackageItem, Room, UserRole } from '@/types';
-import { calcNights, formatDateShort } from '@/utils/bookingUtils';
+import { calcNights, formatDateShort } from '@/utils';
 
 const { Text, Title } = Typography;
 
