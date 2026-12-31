@@ -25,10 +25,12 @@ import {
   MenuUnfoldOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SearchOutlined,
   SettingOutlined,
   TableOutlined,
   UnorderedListOutlined,
   UserOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import 'dayjs/locale/th';
@@ -47,6 +49,8 @@ import {
   type BookingFormInitial,
   type BookingFormPayload,
 } from '@/features/bookings/BookingFormModal';
+import { DocumentModal, type DocumentModalInitial } from '@/features/documents/DocumentModal';
+import { ExpensesView } from '@/features/expenses/ExpensesView';
 import { ReportsView } from '@/features/reports/ReportsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 
@@ -61,14 +65,28 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
   const router = useRouter();
-  const { user, loading, rooms, packages, bookings, roomBlocks, users, auditLogs, reload } =
-    useBookingData(initialUser);
+  const {
+    user,
+    loading,
+    rooms,
+    packages,
+    bookings,
+    roomBlocks,
+    users,
+    auditLogs,
+    expenses,
+    businessSettings,
+    documents,
+    reload,
+  } = useBookingData(initialUser);
 
-  const [activeNav, setActiveNav] = useState<NavKey>('calendar');
+  const [activeNav, setActiveNav] = useState<NavKey>('availability');
   const [collapsed, setCollapsed] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<number | null>(null);
   const [formInitial, setFormInitial] = useState<BookingFormInitial | null>(null);
+  const [docModalInitial, setDocModalInitial] = useState<DocumentModalInitial | null>(null);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [searchFocusCount, setSearchFocusCount] = useState(0);
 
   const role = user.role;
   const selectedBooking = bookings.find((b) => b.id === selectedBookingId) ?? null;
@@ -81,6 +99,11 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
     await api.auth.logout();
     router.push('/login');
     router.refresh();
+  };
+
+  const handleQuickSearch = () => {
+    setActiveNav('bookings');
+    setSearchFocusCount((c) => c + 1);
   };
 
   const handleBookingSubmit = async (data: BookingFormPayload, editId?: number) => {
@@ -107,17 +130,21 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
   };
 
   const menuItems = [
-    { key: 'calendar', icon: <CalendarOutlined />, label: 'ปฏิทิน (Calendar)' },
+    { key: 'availability', icon: <TableOutlined />, label: 'ปฏิทินห้อง & ห้องว่าง' },
+    { key: 'calendar', icon: <CalendarOutlined />, label: 'ปฏิทินรายวัน' },
     { key: 'room-map', icon: <AppstoreOutlined />, label: 'ผังห้อง (Room Map)' },
-    { key: 'availability', icon: <TableOutlined />, label: 'ห้องว่าง (Timeline)' },
     { key: 'bookings', icon: <UnorderedListOutlined />, label: 'รายการจอง' },
-    { key: 'reports', icon: <BarChartOutlined />, label: 'รายงานรายวัน' },
+    ...(role === 'admin'
+      ? [{ key: 'expenses', icon: <WalletOutlined />, label: 'ค่าใช้จ่ายที่พัก' }]
+      : []),
+    { key: 'reports', icon: <BarChartOutlined />, label: 'รายงาน & สรุปยอด' },
     ...(role === 'admin'
       ? [{ key: 'settings', icon: <SettingOutlined />, label: 'ตั้งค่า & ข้อมูลหลัก' }]
       : []),
   ];
 
   const activeTentativeCount = bookings.filter((b) => b.status === 'tentative').length;
+  const sellableRoomsCount = rooms.filter((r) => r.isActive && r.isSellable).length;
 
   return (
     <>
@@ -173,7 +200,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                 <div style={{ fontWeight: 700, fontSize: 14, color: '#142423' }}>
                   Mark &amp; Minnie Core
                 </div>
-                <div style={{ fontSize: 11, color: '#64748b' }}>PostgreSQL Production</div>
+                <div style={{ fontSize: 11, color: '#64748b' }}>ตารางห้องว่างและการจอง</div>
               </div>
             )}
           </div>
@@ -203,10 +230,10 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                   สรุปข้อมูลระบบ
                 </div>
                 <div style={{ color: '#475569' }}>
-                  ห้องที่เปิดใช้: <strong>{rooms.filter((r) => r.isActive).length} ห้อง</strong>
+                  ห้องเปิดขาย: <strong>{sellableRoomsCount} ห้อง</strong>
                 </div>
                 <div style={{ color: '#475569', marginTop: 2 }}>
-                  รายการรอยืนยัน:{' '}
+                  รอโอนมัดจำ:{' '}
                   <Badge count={activeTentativeCount} color="#d97706" showZero />
                 </div>
               </div>
@@ -251,7 +278,15 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
               </div>
             </Space>
 
-            <Space wrap size={10}>
+            <Space wrap size={8}>
+              <Button
+                icon={<SearchOutlined />}
+                onClick={handleQuickSearch}
+                title="ค้นหาลูกค้าทุกเดือน"
+              >
+                ค้นหาลูกค้า
+              </Button>
+
               <Button icon={<ReloadOutlined />} onClick={() => reload(true)} title="รีเฟรชข้อมูล">
                 รีเฟรช
               </Button>
@@ -377,6 +412,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                         presetRoomIds: roomIds,
                       })
                     }
+                    onCreateQuote={(preset) => setDocModalInitial({ quotePreset: preset })}
                   />
                 )}
 
@@ -386,10 +422,30 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                     rooms={rooms}
                     packages={packages}
                     role={role}
+                    focusSearchTrigger={searchFocusCount}
                     onSelectBooking={(b) => setSelectedBookingId(b.id)}
                     onCreateNew={() => setFormInitial({ mode: 'create' })}
                     onEdit={(b) => setFormInitial({ mode: 'edit', booking: b })}
                     onDuplicate={(b) => setFormInitial({ mode: 'duplicate', booking: b })}
+                    onOpenDocument={(b) => setDocModalInitial({ booking: b })}
+                  />
+                )}
+
+                {activeNav === 'expenses' && role === 'admin' && (
+                  <ExpensesView
+                    expenses={expenses}
+                    onCreateBatch={async (items) => {
+                      await api.expenses.createBatch(items);
+                      await reload(true);
+                    }}
+                    onUpdate={async (id, payload) => {
+                      await api.expenses.update(id, payload);
+                      await reload(true);
+                    }}
+                    onDelete={async (id) => {
+                      await api.expenses.remove(id);
+                      await reload(true);
+                    }}
                   />
                 )}
 
@@ -399,6 +455,8 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                     bookings={bookings}
                     roomBlocks={roomBlocks}
                     packages={packages}
+                    expenses={expenses}
+                    role={role}
                     onSelectBooking={(b) => setSelectedBookingId(b.id)}
                   />
                 )}
@@ -410,9 +468,18 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
                     roomBlocks={roomBlocks}
                     users={users}
                     auditLogs={auditLogs}
+                    businessSettings={businessSettings}
                     currentUserId={user.userId}
                     onToggleRoomActive={async (room) => {
                       await api.rooms.toggleActive(room.id, !room.isActive);
+                      await reload(true);
+                    }}
+                    onToggleRoomSellable={async (room) => {
+                      await api.rooms.toggleSellable(room.id, !room.isSellable);
+                      await reload(true);
+                    }}
+                    onSaveBusinessSettings={async (settings) => {
+                      await api.businessSettings.save(settings);
                       await reload(true);
                     }}
                     onAddRoom={async (room) => {
@@ -458,6 +525,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
         rooms={rooms}
         packages={packages}
         auditLogs={auditLogs}
+        documents={documents}
         role={role}
         onEdit={(b) => {
           setSelectedBookingId(null);
@@ -468,6 +536,9 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
           setFormInitial({ mode: 'duplicate', booking: b });
         }}
         onCancelBooking={handleCancelBooking}
+        onOpenDocument={(b, savedDoc) => {
+          setDocModalInitial({ booking: b, savedDoc });
+        }}
       />
 
       <BookingFormModal
@@ -480,6 +551,22 @@ export const AppShell: React.FC<AppShellProps> = ({ initialUser }) => {
         roomBlocks={roomBlocks}
         onSubmit={handleBookingSubmit}
       />
+
+      {role === 'admin' && (
+        <DocumentModal
+          open={Boolean(docModalInitial)}
+          initial={docModalInitial}
+          onClose={() => setDocModalInitial(null)}
+          rooms={rooms}
+          packages={packages}
+          businessSettings={businessSettings}
+          onSaveDocument={async (payload) => {
+            const res = await api.documents.create(payload);
+            await reload(true);
+            return res.document;
+          }}
+        />
+      )}
 
       <ChangePasswordModal open={pwdModalOpen} onClose={() => setPwdModalOpen(false)} />
     </>

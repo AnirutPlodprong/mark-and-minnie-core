@@ -54,7 +54,7 @@ export function calcNights(checkIn: string, checkOut: string): number {
 }
 
 /**
- * Format YYYY-MM-DD to DD/MM/YYYY (AD per user decision).
+ * Format YYYY-MM-DD to DD/MM/YYYY.
  */
 export function formatDateShort(dateStr: string): string {
   return dayjs(dateStr).format('DD/MM/YYYY');
@@ -62,14 +62,30 @@ export function formatDateShort(dateStr: string): string {
 
 export function formatThaiFullDate(dateStr: string): string {
   const dt = dayjs(dateStr);
-  return `วัน${THAI_DAYS[dt.day()]}ที่ ${dt.date()} ${THAI_MONTHS_SHORT[dt.month()]} ${dt.year()}`;
+  return `วัน${THAI_DAYS[dt.day()]}ที่ ${dt.date()} ${THAI_MONTHS_SHORT[dt.month()]} ${dt.year() + 543}`;
+}
+
+export function formatThaiDateBE(dateStr: string): string {
+  if (!dateStr) return '-';
+  const dt = dayjs(dateStr);
+  return `${dt.date()} ${THAI_MONTHS_SHORT[dt.month()]} ${dt.year() + 543}`;
 }
 
 export function formatThaiMonthYear(date: dayjs.Dayjs): string {
-  return `${THAI_MONTHS_FULL[date.month()]} ${date.year()}`;
+  return `${THAI_MONTHS_FULL[date.month()]} ${date.year() + 543}`;
 }
 
 export function formatThaiDayShort(dateStr: string): string {
   const dt = dayjs(dateStr);
   return `${dt.date()} ${THAI_MONTHS_SHORT[dt.month()]}`;
+}
+
+/**
+ * Return 4-digit Thai Buddhist Era YYMM (e.g. Dec 2026 -> "6912").
+ */
+export function toThaiYYMM(dateStr?: string): string {
+  const dt = dateStr ? dayjs(dateStr) : dayjs();
+  const beYear = String((dt.year() + 543) % 100).padStart(2, '0');
+  const month = String(dt.month() + 1).padStart(2, '0');
+  return `${beYear}${month}`;
 }
