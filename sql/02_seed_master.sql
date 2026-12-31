@@ -16,37 +16,33 @@ VALUES
   ('staff_kitchen', extensions.crypt('staff1234', extensions.gen_salt('bf', 10)), 'เชฟประเสริฐ ฝ่ายอาหาร',         'ฝ่ายอาหารและจัดเลี้ยง', 'staff', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
--- 2. Initial Rooms (20 rooms across Building A & B with Drag & Drop Canvas Coordinates)
-INSERT INTO public.rooms (code, name, building, floor, room_type, capacity, map_x, map_y, map_w, map_h, is_active)
+-- 2. Initial Rooms (17 rooms: มาร์ค 1–8 และ มินนี่ 1–9; มาร์ค 3 เป็นห้องสำนักงาน is_sellable = FALSE)
+INSERT INTO public.rooms (code, name, building, floor, room_type, capacity, map_x, map_y, map_w, map_h, is_active, is_sellable)
 VALUES
-  -- อาคาร A ชั้น 1 (แถวบน 5 ห้อง, แถวล่าง 4 ห้อง เว้นช่องทางเดินตรงกลาง)
-  ('A101', 'ห้อง A101 วิวสวน',    'A', 1, 'Deluxe',   4,  24,  28, 148, 102, TRUE),
-  ('A102', 'ห้อง A102 วิวสวน',    'A', 1, 'Deluxe',   4, 188,  28, 148, 102, TRUE),
-  ('A103', 'ห้อง A103 วิวสวน',    'A', 1, 'Deluxe',   4, 352,  28, 148, 102, TRUE),
-  ('A104', 'ห้อง A104 วิวสวน',    'A', 1, 'Deluxe',   4, 516,  28, 148, 102, TRUE),
-  ('A105', 'ห้อง A105 มาตรฐาน',   'A', 1, 'Standard', 2, 680,  28, 148, 102, TRUE),
-  ('A106', 'ห้อง A106 มาตรฐาน',   'A', 1, 'Standard', 2,  24, 196, 148, 102, TRUE),
-  ('A107', 'ห้อง A107 มาตรฐาน',   'A', 1, 'Standard', 2, 188, 196, 148, 102, TRUE),
-  ('A108', 'ห้อง A108 รวมใหญ่',   'A', 1, 'Dorm',     8, 352, 196, 224, 102, TRUE),
-  ('A109', 'ห้อง A109 รวมใหญ่',   'A', 1, 'Dorm',     8, 592, 196, 236, 102, TRUE),
+  -- ฝั่งมาร์ค (8 ห้อง — มาร์ค 3 เป็นสำนักงาน ไม่เปิดขาย)
+  ('M1', 'มาร์ค 1', 'มาร์ค', 1, 'Standard', 4,  24,  28, 152, 102, TRUE, TRUE),
+  ('M2', 'มาร์ค 2', 'มาร์ค', 1, 'Standard', 4, 192,  28, 152, 102, TRUE, TRUE),
+  ('M3', 'มาร์ค 3 (สนง.)', 'มาร์ค', 1, 'Office',   2, 360,  28, 152, 102, TRUE, FALSE),
+  ('M4', 'มาร์ค 4', 'มาร์ค', 1, 'Standard', 4, 528,  28, 152, 102, TRUE, TRUE),
+  ('M5', 'มาร์ค 5', 'มาร์ค', 1, 'Standard', 4,  24, 168, 152, 102, TRUE, TRUE),
+  ('M6', 'มาร์ค 6', 'มาร์ค', 1, 'Standard', 4, 192, 168, 152, 102, TRUE, TRUE),
+  ('M7', 'มาร์ค 7', 'มาร์ค', 1, 'Standard', 4, 360, 168, 152, 102, TRUE, TRUE),
+  ('M8', 'มาร์ค 8', 'มาร์ค', 1, 'Standard', 4, 528, 168, 152, 102, TRUE, TRUE),
 
-  -- อาคาร A ชั้น 2 (5 ห้อง)
-  ('A201', 'ห้อง A201 ระเบียงกว้าง', 'A', 2, 'Deluxe',   4,  24,  28, 168, 106, TRUE),
-  ('A202', 'ห้อง A202 ระเบียงกว้าง', 'A', 2, 'Deluxe',   4, 212,  28, 168, 106, TRUE),
-  ('A203', 'ห้อง A203 มาตรฐาน',    'A', 2, 'Standard', 2, 400,  28, 152, 106, TRUE),
-  ('A204', 'ห้อง A204 รวมกลุ่ม',   'A', 2, 'Dorm',     6,  24, 196, 240, 106, TRUE),
-  ('A205', 'ห้อง A205 รวมกลุ่ม',   'A', 2, 'Dorm',     6, 288, 196, 240, 106, TRUE),
-
-  -- อาคาร B ชั้น 1 (วิลล่า 3 หลัง)
-  ('B101', 'วิลล่า B101 ริมสระ',   'B', 1, 'Villa', 4,  24,  28, 220, 118, TRUE),
-  ('B102', 'วิลล่า B102 ริมสระ',   'B', 1, 'Villa', 4, 268,  28, 220, 118, TRUE),
-  ('B103', 'วิลล่า B103 ครอบครัว', 'B', 1, 'Villa', 6, 140, 196, 260, 118, TRUE),
-
-  -- อาคาร B ชั้น 2 (3 ห้อง)
-  ('B201', 'ห้อง B201 ดีลักซ์',   'B', 2, 'Deluxe', 4,  24,  28, 190, 108, TRUE),
-  ('B202', 'ห้อง B202 ดีลักซ์',   'B', 2, 'Deluxe', 4, 236,  28, 190, 108, TRUE),
-  ('B203', 'ห้อง B203 รวมใหญ่',   'B', 2, 'Dorm',   8,  24, 196, 280, 108, TRUE)
+  -- ฝั่งมินนี่ (9 ห้อง)
+  ('N1', 'มินนี่ 1', 'มินนี่', 1, 'Standard', 4,  24,  28, 152, 102, TRUE, TRUE),
+  ('N2', 'มินนี่ 2', 'มินนี่', 1, 'Standard', 4, 192,  28, 152, 102, TRUE, TRUE),
+  ('N3', 'มินนี่ 3', 'มินนี่', 1, 'Standard', 4, 360,  28, 152, 102, TRUE, TRUE),
+  ('N4', 'มินนี่ 4', 'มินนี่', 1, 'Standard', 4, 528,  28, 152, 102, TRUE, TRUE),
+  ('N5', 'มินนี่ 5', 'มินนี่', 1, 'Standard', 4, 696,  28, 152, 102, TRUE, TRUE),
+  ('N6', 'มินนี่ 6', 'มินนี่', 1, 'Standard', 4,  24, 168, 152, 102, TRUE, TRUE),
+  ('N7', 'มินนี่ 7', 'มินนี่', 1, 'Standard', 4, 192, 168, 152, 102, TRUE, TRUE),
+  ('N8', 'มินนี่ 8', 'มินนี่', 1, 'Standard', 4, 360, 168, 152, 102, TRUE, TRUE),
+  ('N9', 'มินนี่ 9', 'มินนี่', 1, 'Standard', 4, 528, 168, 152, 102, TRUE, TRUE)
 ON CONFLICT (code) DO NOTHING;
+
+-- 2.1 Default Business Settings
+INSERT INTO public.business_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
 -- 3. Initial Packages (ราคาต่อคนต่อคืน)
 INSERT INTO public.packages (name, description, price_per_person, is_active)

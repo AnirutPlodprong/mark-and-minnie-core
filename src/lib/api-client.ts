@@ -2,11 +2,17 @@ import type {
   BookingMutationPayload,
   BookingMutationResponse,
   BootstrapResponse,
+  BusinessSettings,
+  CreateDocumentPayload,
+  CreateExpenseItemPayload,
   CreatePackagePayload,
   CreateRoomBlockPayload,
   CreateRoomPayload,
   CreateUserPayload,
+  DocumentRecord,
+  PropertyExpense,
   RoomLayoutItem,
+  UpdateExpensePayload,
   UpdateUserPayload,
 } from '@/types';
 
@@ -69,6 +75,11 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ isActive }),
       }),
+    toggleSellable: (id: number, isSellable: boolean) =>
+      apiFetch<void>(`/api/rooms/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isSellable }),
+      }),
     saveLayout: (items: RoomLayoutItem[]) =>
       apiFetch<void>('/api/rooms/layout', {
         method: 'PATCH',
@@ -110,6 +121,39 @@ export const api = {
     update: (id: number, payload: UpdateUserPayload) =>
       apiFetch<void>(`/api/users/${id}`, {
         method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+  },
+
+  expenses: {
+    createBatch: (items: CreateExpenseItemPayload[]) =>
+      apiFetch<{ expenses: PropertyExpense[] }>('/api/expenses', {
+        method: 'POST',
+        body: JSON.stringify({ items }),
+      }),
+    update: (id: number, payload: UpdateExpensePayload) =>
+      apiFetch<{ expense: PropertyExpense }>(`/api/expenses/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    remove: (id: number) =>
+      apiFetch<void>(`/api/expenses/${id}`, {
+        method: 'DELETE',
+      }),
+  },
+
+  businessSettings: {
+    save: (payload: BusinessSettings) =>
+      apiFetch<{ settings: BusinessSettings }>('/api/business-settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+  },
+
+  documents: {
+    create: (payload: CreateDocumentPayload) =>
+      apiFetch<{ document: DocumentRecord }>('/api/documents', {
+        method: 'POST',
         body: JSON.stringify(payload),
       }),
   },

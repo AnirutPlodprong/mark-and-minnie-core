@@ -20,17 +20,20 @@ import {
   message,
 } from 'antd';
 import {
+  BankOutlined,
   DeleteOutlined,
   EditOutlined,
   HistoryOutlined,
   HomeOutlined,
   PlusOutlined,
+  SaveOutlined,
   TagOutlined,
   ToolOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { Dayjs } from 'dayjs';
-import { AuditLog, PackageItem, Room, RoomBlock, User } from '@/types';
+import { AuditLog, BusinessSettings, PackageItem, Room, RoomBlock, User } from '@/types';
+import { DEFAULT_BUSINESS_SETTINGS } from '@/lib/mappers';
 import { formatDateShort } from '@/utils';
 
 const { Text } = Typography;
@@ -42,8 +45,11 @@ interface SettingsViewProps {
   roomBlocks: RoomBlock[];
   users: User[];
   auditLogs: AuditLog[];
+  businessSettings?: BusinessSettings | null;
   currentUserId: number;
   onToggleRoomActive: (room: Room) => Promise<void>;
+  onToggleRoomSellable?: (room: Room) => Promise<void>;
+  onSaveBusinessSettings?: (settings: BusinessSettings) => Promise<void>;
   onAddRoom: (room: {
     code: string;
     name: string;
@@ -75,8 +81,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   roomBlocks,
   users,
   auditLogs,
+  businessSettings,
   currentUserId,
   onToggleRoomActive,
+  onToggleRoomSellable,
+  onSaveBusinessSettings,
   onAddRoom,
   onTogglePackageActive,
   onAddPackage,
@@ -96,6 +105,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pkgForm] = Form.useForm();
   const [blockForm] = Form.useForm();
   const [userForm] = Form.useForm();
+  const [bizForm] = Form.useForm();
+
+  const handleSaveBusiness = async () => {
+    if (!onSaveBusinessSettings) return;
+    const vals = await bizForm.validateFields();
+    setSaving(true);
+    try {
+      await onSaveBusinessSettings(vals as BusinessSettings);
+      message.success('บันทึกข้อมูลกิจการเรียบร้อยแล้ว');
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'บันทึกข้อมูลกิจการไม่สำเร็จ');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSaveRoom = async () => {
     const vals = await roomForm.validateFields();
@@ -247,6 +271,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           ({r.mapX}, {r.mapY})
                         </Text>
                       ),
+                    },
+                    {
+                      title: 'เปิดขาย',
+                      dataIndex: 'isSellable',
+                      render: (sellable: boolean, row) =>
+                        onToggleRoomSellable ? (
+                          <Switch
+                            checked={sellable}
+                            checkedChildren="ขาย"
+                            unCheckedChildren="สนง."
+                            onChange={() => onToggleRoomSellable(row)}
+                          />
+                        ) : (
+                          <Tag>{sellable ? 'ขาย' : 'สนง.'}</Tag>
+                        ),
                     },
                     {
                       title: 'เปิดใช้งาน',
@@ -441,6 +480,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   { title: 'รายละเอียด', dataIndex: 'summary' },
                 ]}
               />
+            ),
+          },
+          {
+            key: 'business',
+            label: (
+              <span>
+                <BankOutlined /> ข้อมูลกิจการ (เอกสาร)
+              </span>
+            ),
+            children: (
+              <Form
+                form={bizForm}
+                layout="vertical"
+                initialValues={businessSettings || DEFAULT_BUSINESS_SETTINGS}
+                style={{ maxWidth: 760 }}
+              >
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <Form.Item name="nameTh" label="ชื่อกิจการ (ภาษาไทย)" rules={[{ required: true }]}>
+                      <Input />
+                    </Form.Item>
+                    <Form.Item name="nameEn" label="ชื่อกิจการ (ภาษาอังกฤษ)">
+                      <Input />
+                    </Form.Item>
+                  </div>
+                  <Form.Item name="address" label="ที่อยู่กิจการ">
+                    <Input.TextArea rows={2} />
+                  </Form.Item>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                    <Form.Item name="phone" label="เบอร์โทร">
+                      <Input placeholder="081-xxx-xxxx" />
+                    </Form.Item>
+                    <Form.Item name="lineId" label="LINE ID">
+                      <Input placeholder="@markandminnie" />
+                    </Form.Item>
+                    <Form.Item name="licenseNo" label="ใบอนุญาตนำเที่ยว">
+                      <Input placeholder="11/13890" />
+                    </Form.Item>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <Form.Item name="taxId" label="เลขประจำตัวผู้เสียภาษี">
+                      <Input />
+                    </Form.Item>
+                    <Form.Item name="signerName" label="ชื่อผู้รับเงิน / ผู้ลงนาม">
+                      <Input />
+                    </Form.Item>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                    <Form.Item name="bankName" label="ธนาคาร">
+                      <Input placeholder="เช่น กสิกรไทย" />
+                    </Form.Item>
+                    <Form.Item name="bankAccountNo" label="เลขที่บัญชี">
+                      <Input placeholder="xxx-x-xxxxx-x" />
+                    </Form.Item>
+                    <Form.Item name="bankAccountName" label="ชื่อบัญชี">
+                      <Input />
+                    </Form.Item>
+                  </div>
+                  <Form.Item name="quoteTerms" label="เงื่อนไขใบเสนอราคาเริ่มต้น">
+                    <Input.TextArea rows={3} />
+                  </Form.Item>
+                  <Form.Item name="diveWeatherPolicy" label="เงื่อนไขกรณีดำน้ำไม่ได้ (สภาพอากาศ)">
+                    <Input.TextArea rows={2} />
+                  </Form.Item>
+                  <Button
+                    type="primary"
+                    icon={<SaveOutlined />}
+                    loading={saving}
+                    onClick={handleSaveBusiness}
+                  >
+                    บันทึกข้อมูลกิจการ
+                  </Button>
+                </Space>
+              </Form>
             ),
           },
         ]}

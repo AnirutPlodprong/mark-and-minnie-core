@@ -37,6 +37,8 @@ export async function POST(req: NextRequest) {
   const mapW = Number(body.mapW ?? 148);
   const mapH = Number(body.mapH ?? 104);
 
+  const isSellable = body.isSellable === undefined ? true : Boolean(body.isSellable);
+
   if (!code || !name || !building || capacity <= 0) {
     return NextResponse.json(
       { error: 'VALIDATION_ERROR', message: 'กรุณากรอกข้อมูลห้องพักให้ครบถ้วน' },
@@ -59,6 +61,7 @@ export async function POST(req: NextRequest) {
       map_w: mapW,
       map_h: mapH,
       is_active: true,
+      is_sellable: isSellable,
     })
     .select('*')
     .single();

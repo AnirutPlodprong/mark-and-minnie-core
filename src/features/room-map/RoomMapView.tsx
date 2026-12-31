@@ -91,6 +91,13 @@ const STATUS_STYLE: Record<
     label: 'ปิดใช้งาน',
     textColor: '#64748b',
   },
+  office: {
+    bg: '#eae7e1',
+    border: '#cbd5e1',
+    badge: '#64748b',
+    label: 'สำนักงาน (สนง.)',
+    textColor: '#475569',
+  },
 };
 
 interface DraftRect {

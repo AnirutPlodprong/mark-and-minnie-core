@@ -1,8 +1,17 @@
 import {
   AuditLog,
   Booking,
+  BookingExtraItem,
   BookingRoomItem,
+  BusinessSettings,
+  DocumentPayload,
+  DocumentRecord,
+  DocumentType,
+  ExpenseCategory,
   PackageItem,
+  PaymentMethod,
+  PricingMode,
+  PropertyExpense,
   Room,
   RoomBlock,
   SessionPayload,
@@ -18,6 +27,9 @@ export interface BootstrapResponse {
   roomBlocks: RoomBlock[];
   users: User[];
   auditLogs: AuditLog[];
+  expenses: PropertyExpense[];
+  businessSettings: BusinessSettings | null;
+  documents: DocumentRecord[];
 }
 
 export interface BookingMutationPayload {
@@ -32,6 +44,24 @@ export interface BookingMutationPayload {
   color: string;
   note?: string;
   rooms: BookingRoomItem[];
+  // v2 fields
+  pricingMode?: PricingMode;
+  pricePerPerson?: number;
+  extras?: BookingExtraItem[];
+  totalAmount?: number;
+  depositAmount?: number;
+  paidAmount?: number;
+  paidDate?: string | null;
+  paymentMethod?: PaymentMethod;
+  customerAddress?: string;
+  customerTaxId?: string;
+  customerBranch?: string;
+  diveGuests?: number;
+  diveRate?: number;
+  foodGuests?: number;
+  foodRate?: number;
+  foodNights?: number;
+  internalCost?: number;
 }
 
 export interface BookingMutationResponse {
@@ -54,6 +84,7 @@ export interface CreateRoomPayload {
   floor: number;
   roomType: string;
   capacity: number;
+  isSellable?: boolean;
 }
 
 export interface CreatePackagePayload {
@@ -83,4 +114,26 @@ export interface UpdateUserPayload {
   role?: UserRole;
   isActive?: boolean;
   password?: string;
+}
+
+export interface CreateExpenseItemPayload {
+  expenseDate: string;
+  category: ExpenseCategory;
+  amount: number;
+  note?: string;
+}
+
+export interface UpdateExpensePayload {
+  expenseDate?: string;
+  category?: ExpenseCategory;
+  amount?: number;
+  note?: string;
+}
+
+export interface CreateDocumentPayload {
+  bookingId?: number | null;
+  docType: DocumentType;
+  docNo?: string;
+  issuedDate: string;
+  payload: DocumentPayload;
 }

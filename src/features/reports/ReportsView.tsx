@@ -9,14 +9,17 @@ import {
   DatePicker,
   Progress,
   Row,
+  Select,
   Space,
   Statistic,
   Table,
+  Tabs,
   Tag,
   Typography,
   message,
 } from 'antd';
 import {
+  BarChartOutlined,
   CoffeeOutlined,
   DownloadOutlined,
   HomeOutlined,
@@ -24,16 +27,42 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
-import { Booking, PackageItem, Room, RoomBlock } from '@/types';
-import { formatThaiFullDate, getDaySummary } from '@/utils';
+import {
+  Booking,
+  ExpenseCategory,
+  PackageItem,
+  PropertyExpense,
+  Room,
+  RoomBlock,
+  UserRole,
+} from '@/types';
+import { formatThaiFullDate, getBookingFinancials, getDaySummary } from '@/utils';
+import { EXPENSE_CATEGORY_META } from '@/features/expenses/ExpensesView';
 
 const { Text, Title } = Typography;
+
+const THAI_MONTHS_SHORT = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+];
 
 interface ReportsViewProps {
   rooms: Room[];
   bookings: Booking[];
   roomBlocks: RoomBlock[];
   packages: PackageItem[];
+  expenses?: PropertyExpense[];
+  role?: UserRole;
   onSelectBooking: (booking: Booking) => void;
 }
 
@@ -42,9 +71,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   bookings,
   roomBlocks,
   packages,
+  expenses = [],
+  role = 'staff',
   onSelectBooking,
 }) => {
   const [reportDate, setReportDate] = useState<Dayjs>(dayjs());
+  const [selectedYear, setSelectedYear] = useState<number>(dayjs().year());
   const dateStr = reportDate.format('YYYY-MM-DD');
 
   const summary = useMemo(
@@ -80,6 +112,82 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
   }, [reportDate, rooms, bookings, roomBlocks]);
 
+  // Annual Summary (Admin only) — revenue counted by checkIn month
+  const annualData = useMemo(() => {
+    const months = Array.from({ length: 12 }, (_, idx) => ({
+      monthIdx: idx,
+      label: `${THAI_MONTHS_SHORT[idx]} ${selectedYear + 543}`,
+      bookingsCount: 0,
+      revenue: 0,
+      received: 0,
+      outstanding: 0,
+      internalCost: 0,
+      propertyExpense: 0,
+      netProfit: 0,
+    }));
+
+    const expByCategory: Record<ExpenseCategory, number> = {
+      water: 0,
+      electric: 0,
+      laundry: 0,
+      general: 0,
+    };
+
+    const yearPrefix = `${selectedYear}-`;
+    for (const b of bookings) {
+      if (b.status === 'cancelled') continue;
+      if (!b.checkIn.startsWith(yearPrefix)) continue;
+      const m = Number(b.checkIn.slice(5, 7)) - 1;
+      if (m < 0 || m > 11) continue;
+      const fin = getBookingFinancials(b, packages);
+      months[m].bookingsCount += 1;
+      months[m].revenue += fin.total;
+      months[m].received += fin.paidTotal;
+      months[m].outstanding += fin.balance;
+      months[m].internalCost += fin.internalCost;
+    }
+
+    for (const ex of expenses) {
+      if (!ex.expenseDate.startsWith(yearPrefix)) continue;
+      const m = Number(ex.expenseDate.slice(5, 7)) - 1;
+      if (m < 0 || m > 11) continue;
+      months[m].propertyExpense += ex.amount;
+      expByCategory[ex.category] += ex.amount;
+    }
+
+    for (const m of months) {
+      m.netProfit = m.revenue - m.propertyExpense - m.internalCost;
+    }
+
+    const totals = months.reduce(
+      (acc, m) => ({
+        bookingsCount: acc.bookingsCount + m.bookingsCount,
+        revenue: acc.revenue + m.revenue,
+        received: acc.received + m.received,
+        outstanding: acc.outstanding + m.outstanding,
+        internalCost: acc.internalCost + m.internalCost,
+        propertyExpense: acc.propertyExpense + m.propertyExpense,
+        netProfit: acc.netProfit + m.netProfit,
+      }),
+      {
+        bookingsCount: 0,
+        revenue: 0,
+        received: 0,
+        outstanding: 0,
+        internalCost: 0,
+        propertyExpense: 0,
+        netProfit: 0,
+      }
+    );
+
+    const maxBarVal = Math.max(
+      1,
+      ...months.map((m) => Math.max(m.revenue, m.propertyExpense + m.internalCost))
+    );
+
+    return { months, totals, expByCategory, maxBarVal };
+  }, [bookings, packages, expenses, selectedYear]);
+
   const handleExportCsv = () => {
     const headers = ['เลขที่จอง', 'กลุ่ม/ผู้เข้าพัก', 'จำนวนคน', 'ห้องพัก', 'Package', 'สถานะ', 'หมายเหตุ'];
     const rows = summary.bookings.map((b) => {
@@ -100,15 +208,62 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     message.success('ดาวน์โหลดไฟล์รายงาน CSV เรียบร้อยแล้ว');
   };
 
+  const handleExportAnnualCsv = () => {
+    const headers = [
+      'เดือน',
+      'จำนวนการจอง',
+      'รายได้รวม',
+      'รับเงินแล้ว',
+      'ค้างรับ',
+      'ค่าใช้จ่ายที่พัก',
+      'ต้นทุนดำน้ำ+อาหาร',
+      'กำไรสุทธิ',
+    ];
+    const rows = annualData.months.map((m) =>
+      [
+        m.label,
+        m.bookingsCount,
+        m.revenue,
+        m.received,
+        m.outstanding,
+        m.propertyExpense,
+        m.internalCost,
+        m.netProfit,
+      ].join(',')
+    );
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `annual-summary-${selectedYear + 543}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    message.success('ดาวน์โหลดรายงานสรุปรายปี CSV เรียบร้อยแล้ว');
+  };
+
   const occupancyPct =
     summary.totalRooms > 0
       ? Math.round((summary.occupiedCount / summary.totalRooms) * 100)
       : 0;
 
-  return (
+  const yearOptions = useMemo(() => {
+    const cur = dayjs().year();
+    return [cur - 1, cur, cur + 1].map((y) => ({ value: y, label: `ปี พ.ศ. ${y + 543}` }));
+  }, []);
+
+  const dailyContent = (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card styles={{ body: { padding: 14 } }} style={{ borderRadius: 12, borderColor: '#e5eceb' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
           <Space>
             <Title level={5} style={{ margin: 0 }}>
               รายงานผู้เข้าพักรายวัน (ฝ่ายต้อนรับ &amp; ฝ่ายอาหาร)
@@ -126,7 +281,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               พิมพ์รายงาน
             </Button>
             <Button type="primary" icon={<DownloadOutlined />} onClick={handleExportCsv}>
-              Export Excel (CSV)
+              Export CSV
             </Button>
           </Space>
         </div>
@@ -179,7 +334,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <Col xs={24} lg={10}>
           <Card
             title="สรุปจำนวนคนตาม Package (ฝ่ายอาหาร)"
-            extra={<Text type="secondary" style={{ fontSize: 12 }}>{formatThaiFullDate(dateStr)}</Text>}
+            extra={
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {formatThaiFullDate(dateStr)}
+              </Text>
+            }
             style={{ borderRadius: 12, borderColor: '#e5eceb', height: '100%' }}
           >
             {packageBreakdown.length === 0 ? (
@@ -236,17 +395,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </Col>
 
         <Col xs={24} lg={14}>
-          <Card title="แนวโน้มอัตราการเข้าพัก 7 วันถัดไป" style={{ borderRadius: 12, borderColor: '#e5eceb', height: '100%' }}>
+          <Card
+            title="แนวโน้มอัตราการเข้าพัก 7 วันถัดไป"
+            style={{ borderRadius: 12, borderColor: '#e5eceb', height: '100%' }}
+          >
             <Space direction="vertical" size={12} style={{ width: '100%' }}>
               {next7Days.map((day) => (
                 <div
                   key={day.date}
-                  style={{ display: 'grid', gridTemplateColumns: '64px 1fr 120px', alignItems: 'center', gap: 12 }}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '64px 1fr 120px',
+                    alignItems: 'center',
+                    gap: 12,
+                  }}
                 >
                   <Text strong>{day.date}</Text>
                   <Progress
                     percent={day.pct}
-                    strokeColor={day.pct >= 70 ? '#ef4444' : day.pct >= 40 ? '#f59e0b' : '#0f766e'}
+                    strokeColor={
+                      day.pct >= 70 ? '#ef4444' : day.pct >= 40 ? '#f59e0b' : '#0f766e'
+                    }
                   />
                   <Text type="secondary" style={{ fontSize: 12, textAlign: 'right' }}>
                     {day.occupied}/{day.total} ห้อง ({day.guests} คน)
@@ -303,7 +472,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <Space wrap size={[4, 4]}>
                   {row.rooms.map((br) => {
                     const rm = rooms.find((r) => r.id === br.roomId);
-                    return rm ? <Tag key={rm.id}>{rm.code}</Tag> : null;
+                    return rm ? <Tag key={rm.id}>{rm.name || rm.code}</Tag> : null;
                   })}
                 </Space>
               ),
@@ -321,5 +490,239 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         />
       </Card>
     </Space>
+  );
+
+  if (role !== 'admin') {
+    return dailyContent;
+  }
+
+  const annualContent = (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Card styles={{ body: { padding: 14 } }} style={{ borderRadius: 12, borderColor: '#e5eceb' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <Space>
+            <Title level={5} style={{ margin: 0 }}>
+              สรุปยอดรายได้ ค่าใช้จ่าย และกำไรรายปี
+            </Title>
+            <Select value={selectedYear} onChange={setSelectedYear} options={yearOptions} style={{ width: 150 }} />
+          </Space>
+          <Button type="primary" icon={<DownloadOutlined />} onClick={handleExportAnnualCsv}>
+            Export รายปี (CSV)
+          </Button>
+        </div>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          * รายได้นับตามเดือนที่เช็กอิน (ไม่รวมรายการยกเลิก) · กำไรสุทธิ = รายได้ − ค่าใช้จ่ายที่พัก − ต้นทุนดำน้ำและอาหาร
+        </Text>
+      </Card>
+
+      <Row gutter={[12, 12]}>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic title="รายได้รวม" value={annualData.totals.revenue} suffix="฿" valueStyle={{ fontSize: 18, color: '#0f766e', fontWeight: 700 }} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic title="ค่าใช้จ่ายที่พัก" value={annualData.totals.propertyExpense} suffix="฿" valueStyle={{ fontSize: 18, color: '#dc2626', fontWeight: 700 }} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic title="ต้นทุนดำน้ำ+อาหาร" value={annualData.totals.internalCost} suffix="฿" valueStyle={{ fontSize: 18, color: '#0369a1', fontWeight: 700 }} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic
+              title="กำไรสุทธิ"
+              value={annualData.totals.netProfit}
+              suffix="฿"
+              valueStyle={{
+                fontSize: 18,
+                color: annualData.totals.netProfit >= 0 ? '#15803d' : '#dc2626',
+                fontWeight: 700,
+              }}
+            />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic title="รับเงินแล้ว" value={annualData.totals.received} suffix="฿" valueStyle={{ fontSize: 18, color: '#15803d' }} />
+          </Card>
+        </Col>
+        <Col xs={12} sm={8} lg={4}>
+          <Card size="small" style={{ borderRadius: 10 }}>
+            <Statistic title={`ค้างรับ (${annualData.totals.bookingsCount} จอง)`} value={annualData.totals.outstanding} suffix="฿" valueStyle={{ fontSize: 18, color: '#d97706' }} />
+          </Card>
+        </Col>
+      </Row>
+
+      {/* Bar Chart: Monthly Revenue vs Total Costs */}
+      <Card
+        title={`กราฟรายได้เทียบต้นทุนและค่าใช้จ่ายรายเดือน (พ.ศ. ${selectedYear + 543})`}
+        style={{ borderRadius: 12, borderColor: '#e5eceb' }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(12, minmax(46px, 1fr))',
+            gap: 8,
+            alignItems: 'end',
+            height: 200,
+            paddingTop: 12,
+            overflowX: 'auto',
+          }}
+        >
+          {annualData.months.map((m) => {
+            const revH = Math.round((m.revenue / annualData.maxBarVal) * 150);
+            const costTotal = m.propertyExpense + m.internalCost;
+            const costH = Math.round((costTotal / annualData.maxBarVal) * 150);
+            return (
+              <div
+                key={m.monthIdx}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 155 }}>
+                  <div
+                    title={`รายได้: ฿${m.revenue.toLocaleString()}`}
+                    style={{
+                      width: 14,
+                      height: Math.max(2, revH),
+                      background: '#0f766e',
+                      borderRadius: '4px 4px 0 0',
+                    }}
+                  />
+                  <div
+                    title={`ค่าใช้จ่าย+ต้นทุน: ฿${costTotal.toLocaleString()}`}
+                    style={{
+                      width: 14,
+                      height: Math.max(2, costH),
+                      background: '#ef6b4a',
+                      borderRadius: '4px 4px 0 0',
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 11, color: '#475569' }}>{THAI_MONTHS_SHORT[m.monthIdx]}</div>
+              </div>
+            );
+          })}
+        </div>
+        <Space style={{ marginTop: 10, fontSize: 12 }}>
+          <span>
+            <span style={{ display: 'inline-block', width: 10, height: 10, background: '#0f766e', marginRight: 4 }} />
+            รายได้รวม
+          </span>
+          <span>
+            <span style={{ display: 'inline-block', width: 10, height: 10, background: '#ef6b4a', marginRight: 4 }} />
+            ค่าใช้จ่ายที่พัก + ต้นทุนดำน้ำ/อาหาร
+          </span>
+        </Space>
+      </Card>
+
+      {/* Expense Breakdown by Category */}
+      <Row gutter={[12, 12]}>
+        {(['water', 'electric', 'laundry', 'general'] as ExpenseCategory[]).map((cat) => (
+          <Col xs={12} sm={6} key={cat}>
+            <Card size="small" style={{ borderRadius: 10 }}>
+              <Statistic
+                title={`ทั้งปี: ${EXPENSE_CATEGORY_META[cat].label}`}
+                value={annualData.expByCategory[cat]}
+                suffix="฿"
+                valueStyle={{ fontSize: 16 }}
+              />
+            </Card>
+          </Col>
+        ))}
+      </Row>
+
+      {/* 12-Month Table */}
+      <Card title="ตารางสรุป 12 เดือน" style={{ borderRadius: 12, borderColor: '#e5eceb' }}>
+        <Table
+          dataSource={annualData.months}
+          rowKey="monthIdx"
+          pagination={false}
+          size="small"
+          scroll={{ x: 820 }}
+          columns={[
+            { title: 'เดือน', dataIndex: 'label', width: 110 },
+            { title: 'การจอง', dataIndex: 'bookingsCount', width: 85, align: 'right' },
+            {
+              title: 'รายได้',
+              dataIndex: 'revenue',
+              align: 'right',
+              render: (v: number) => `฿${v.toLocaleString()}`,
+            },
+            {
+              title: 'รับแล้ว',
+              dataIndex: 'received',
+              align: 'right',
+              render: (v: number) => <Text type="success">฿{v.toLocaleString()}</Text>,
+            },
+            {
+              title: 'ค้างรับ',
+              dataIndex: 'outstanding',
+              align: 'right',
+              render: (v: number) => (v > 0 ? <Text type="danger">฿{v.toLocaleString()}</Text> : '฿0'),
+            },
+            {
+              title: 'ค่าใช้จ่ายที่พัก',
+              dataIndex: 'propertyExpense',
+              align: 'right',
+              render: (v: number) => `฿${v.toLocaleString()}`,
+            },
+            {
+              title: 'ต้นทุนดำน้ำ+อาหาร',
+              dataIndex: 'internalCost',
+              align: 'right',
+              render: (v: number) => `฿${v.toLocaleString()}`,
+            },
+            {
+              title: 'กำไรสุทธิ',
+              dataIndex: 'netProfit',
+              align: 'right',
+              render: (v: number) => (
+                <Text strong style={{ color: v >= 0 ? '#15803d' : '#dc2626' }}>
+                  ฿{v.toLocaleString()}
+                </Text>
+              ),
+            },
+          ]}
+        />
+      </Card>
+    </Space>
+  );
+
+  return (
+    <Tabs
+      defaultActiveKey="daily"
+      items={[
+        {
+          key: 'daily',
+          label: (
+            <span>
+              <CoffeeOutlined /> รายงานผู้เข้าพักรายวัน
+            </span>
+          ),
+          children: dailyContent,
+        },
+        {
+          key: 'annual',
+          label: (
+            <span>
+              <BarChartOutlined /> สรุปยอดรายปี (Admin)
+            </span>
+          ),
+          children: annualContent,
+        },
+      ]}
+    />
   );
 };

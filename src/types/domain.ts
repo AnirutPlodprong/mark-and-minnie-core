@@ -2,6 +2,14 @@ export type UserRole = 'admin' | 'staff';
 
 export type BookingStatus = 'confirmed' | 'tentative' | 'cancelled';
 
+export type PricingMode = 'per_person_per_night' | 'per_person_flat';
+
+export type PaymentMethod = 'transfer' | 'cash' | 'card';
+
+export type ExpenseCategory = 'water' | 'electric' | 'laundry' | 'general';
+
+export type DocumentType = 'QT' | 'BK' | 'DP' | 'RC';
+
 export type AuditAction = 'create' | 'update' | 'cancel' | 'delete';
 
 export interface SessionPayload {
@@ -35,6 +43,7 @@ export interface Room {
   mapW: number;
   mapH: number;
   isActive: boolean;
+  isSellable: boolean;
 }
 
 export interface PackageItem {
@@ -48,6 +57,12 @@ export interface PackageItem {
 export interface BookingRoomItem {
   roomId: number;
   guestsInRoom?: number | null;
+}
+
+export interface BookingExtraItem {
+  description: string;
+  qty: number;
+  unitPrice: number;
 }
 
 export interface Booking {
@@ -65,6 +80,24 @@ export interface Booking {
   note?: string;
   cancelReason?: string | null;
   rooms: BookingRoomItem[];
+  // v2 financial, tax & internal cost fields (Admin-only financials may be 0/empty for staff)
+  pricingMode: PricingMode;
+  pricePerPerson: number;
+  extras: BookingExtraItem[];
+  totalAmount: number;
+  depositAmount: number;
+  paidAmount: number;
+  paidDate?: string | null;
+  paymentMethod: PaymentMethod;
+  customerAddress: string;
+  customerTaxId: string;
+  customerBranch: string;
+  diveGuests: number;
+  diveRate: number;
+  foodGuests: number;
+  foodRate: number;
+  foodNights: number;
+  internalCost: number;
   createdBy: string;
   createdAt: string;
   updatedBy?: string | null;
@@ -80,6 +113,69 @@ export interface RoomBlock {
   createdBy: string;
 }
 
+export interface PropertyExpense {
+  id: number;
+  expenseDate: string; // YYYY-MM-DD
+  category: ExpenseCategory;
+  amount: number;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface BusinessSettings {
+  nameTh: string;
+  nameEn: string;
+  address: string;
+  phone: string;
+  lineId: string;
+  taxId: string;
+  licenseNo: string;
+  bankName: string;
+  bankAccountNo: string;
+  bankAccountName: string;
+  signerName: string;
+  quoteTerms: string;
+  diveWeatherPolicy: string;
+}
+
+export interface DocumentLineItem {
+  description: string;
+  qty: number;
+  unitPrice: number;
+}
+
+export interface DocumentPayload {
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  customerTaxId: string;
+  customerBranch: string;
+  checkIn: string;
+  checkOut: string;
+  roomLabels: string;
+  numGuests: number;
+  items: DocumentLineItem[];
+  depositRequired: number;
+  depositPaid: number;
+  balancePaid: number;
+  paymentMethod: PaymentMethod;
+  paymentDate: string;
+  note: string;
+  includeDivePolicy: boolean;
+}
+
+export interface DocumentRecord {
+  id: number;
+  bookingId?: number | null;
+  docType: DocumentType;
+  docNo: string;
+  issuedDate: string;
+  payload: DocumentPayload;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface AuditLog {
   id: number;
   user: string;
@@ -93,7 +189,7 @@ export interface AuditLog {
   createdAt: string;
 }
 
-export type RoomDayStatus = 'available' | 'confirmed' | 'tentative' | 'blocked' | 'inactive';
+export type RoomDayStatus = 'available' | 'confirmed' | 'tentative' | 'blocked' | 'inactive' | 'office';
 
 export interface RoomStatusInfo {
   status: RoomDayStatus;

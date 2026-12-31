@@ -33,6 +33,7 @@ export async function PATCH(
   if (body.roomType !== undefined) updates.room_type = String(body.roomType).trim();
   if (body.capacity !== undefined) updates.capacity = Number(body.capacity);
   if (body.isActive !== undefined) updates.is_active = Boolean(body.isActive);
+  if (body.isSellable !== undefined) updates.is_sellable = Boolean(body.isSellable);
   if (body.mapX !== undefined) updates.map_x = Math.round(Number(body.mapX));
   if (body.mapY !== undefined) updates.map_y = Math.round(Number(body.mapY));
   if (body.mapW !== undefined) updates.map_w = Math.round(Number(body.mapW));

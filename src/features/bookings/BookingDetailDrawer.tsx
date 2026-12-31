@@ -19,15 +19,22 @@ import {
   CalendarOutlined,
   CopyOutlined,
   EditOutlined,
+  FileTextOutlined,
   HistoryOutlined,
   StopOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { AuditLog, Booking, PackageItem, Room, UserRole } from '@/types';
-import { calcNights, formatDateShort } from '@/utils';
+import { AuditLog, Booking, DocumentRecord, PackageItem, Room, UserRole } from '@/types';
+import { formatDateShort, getBookingFinancials } from '@/utils';
 
 const { Text, Title } = Typography;
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  transfer: 'โอนเงินเข้าบัญชี',
+  cash: 'เงินสด',
+  card: 'บัตรเครดิต',
+};
 
 interface BookingDetailDrawerProps {
   booking: Booking | null;
@@ -36,10 +43,12 @@ interface BookingDetailDrawerProps {
   rooms: Room[];
   packages: PackageItem[];
   auditLogs: AuditLog[];
+  documents?: DocumentRecord[];
   role: UserRole;
   onEdit: (booking: Booking) => void;
   onDuplicate: (booking: Booking) => void;
   onCancelBooking: (bookingId: number, reason: string) => Promise<void>;
+  onOpenDocument?: (booking: Booking, savedDoc?: DocumentRecord) => void;
 }
 
 export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
@@ -49,10 +58,12 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
   rooms,
   packages,
   auditLogs,
+  documents = [],
   role,
   onEdit,
   onDuplicate,
   onCancelBooking,
+  onOpenDocument,
 }) => {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -62,19 +73,19 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
   if (!booking) return null;
 
   const pkg = packages.find((p) => p.id === booking.packageId);
-  const nights = calcNights(booking.checkIn, booking.checkOut);
+  const fin = getBookingFinancials(booking, packages);
   const bookingRooms = booking.rooms
     .map((br) => rooms.find((r) => r.id === br.roomId))
     .filter((r): r is Room => Boolean(r));
   const totalCapacity = bookingRooms.reduce((sum, r) => sum + r.capacity, 0);
-  const estimatedPrice = (pkg?.pricePerPerson ?? 0) * booking.numGuests * nights;
   const relatedLogs = auditLogs.filter((l) => l.entityLabel === booking.bookingNo);
+  const relatedDocs = documents.filter((d) => d.bookingId === booking.id);
 
   const statusTag =
     booking.status === 'confirmed' ? (
       <Tag color="success">ยืนยันแล้ว</Tag>
     ) : booking.status === 'tentative' ? (
-      <Tag color="warning">รอยืนยัน</Tag>
+      <Tag color="warning">รอโอนมัดจำ</Tag>
     ) : (
       <Tag color="default">ยกเลิกแล้ว</Tag>
     );
@@ -116,7 +127,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
           </Space>
         }
         placement="right"
-        width={480}
+        width={520}
         open={open}
         onClose={() => {
           setShowHistory(false);
@@ -125,6 +136,16 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
         extra={
           role === 'admin' && (
             <Space size={6}>
+              {booking.status !== 'cancelled' && onOpenDocument && (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<FileTextOutlined />}
+                  onClick={() => onOpenDocument(booking)}
+                >
+                  ออกเอกสาร
+                </Button>
+              )}
               {booking.status !== 'cancelled' && (
                 <Button size="small" icon={<EditOutlined />} onClick={() => onEdit(booking)}>
                   แก้ไข
@@ -169,7 +190,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
           bordered
           size="small"
           style={{ marginTop: 16 }}
-          styles={{ label: { width: 135, fontWeight: 500, background: '#fafafa' } }}
+          styles={{ label: { width: 140, fontWeight: 500, background: '#fafafa' } }}
         >
           <Descriptions.Item label="ช่วงวันเข้าพัก">
             <Space>
@@ -177,7 +198,7 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
               <strong>
                 {formatDateShort(booking.checkIn)} – {formatDateShort(booking.checkOut)}
               </strong>
-              <Tag color="cyan">{nights} คืน</Tag>
+              <Tag color="cyan">{fin.nights} คืน</Tag>
             </Space>
           </Descriptions.Item>
           <Descriptions.Item label="จำนวนผู้เข้าพัก">
@@ -190,30 +211,82 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
           <Descriptions.Item label="Package">
             <div>
               <strong>{pkg?.name || '-'}</strong>
-              {pkg && (
-                <div style={{ fontSize: 12, color: '#64748b' }}>
-                  ฿{pkg.pricePerPerson.toLocaleString()} / คน / คืน
-                </div>
-              )}
-            </div>
-          </Descriptions.Item>
-          <Descriptions.Item label="ราคาประมาณการ">
-            <Text strong style={{ color: '#0f766e', fontSize: 15 }}>
-              ฿{estimatedPrice.toLocaleString()} บาท
-            </Text>
-            <div style={{ fontSize: 11, color: '#64748b' }}>
-              ({booking.numGuests} คน × {nights} คืน × ฿{(pkg?.pricePerPerson ?? 0).toLocaleString()})
+              <div style={{ fontSize: 12, color: '#64748b' }}>
+                {booking.pricingMode === 'per_person_flat' ? 'เหมาต่อคน' : 'ต่อคน/คืน'} · ฿
+                {(booking.pricePerPerson || pkg?.pricePerPerson || 0).toLocaleString()}
+              </div>
             </div>
           </Descriptions.Item>
           <Descriptions.Item label={`ห้องพัก (${bookingRooms.length} ห้อง)`}>
             <Space wrap size={[6, 6]}>
               {bookingRooms.map((r) => (
                 <Tag key={r.id} color="blue">
-                  {r.code} ({r.capacity} คน)
+                  {r.name || r.code} ({r.capacity} คน)
                 </Tag>
               ))}
             </Space>
           </Descriptions.Item>
+
+          {role === 'admin' && (
+            <>
+              {booking.extras && booking.extras.length > 0 && (
+                <Descriptions.Item label="รายการเสริม">
+                  {booking.extras.map((ex, i) => (
+                    <div key={i} style={{ fontSize: 12 }}>
+                      • {ex.description} ({ex.qty} × ฿{ex.unitPrice.toLocaleString()}) ={' '}
+                      <strong>฿{(ex.qty * ex.unitPrice).toLocaleString()}</strong>
+                    </div>
+                  ))}
+                </Descriptions.Item>
+              )}
+              <Descriptions.Item label="ยอดรวมสุทธิ">
+                <Space>
+                  <Text strong style={{ color: '#0f766e', fontSize: 15 }}>
+                    ฿{fin.total.toLocaleString()}
+                  </Text>
+                  {fin.isFullyPaid && <Tag color="success">ชำระครบแล้ว</Tag>}
+                </Space>
+                <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                  มัดจำ ฿{fin.deposit.toLocaleString()} · รับเพิ่ม ฿{fin.paidAdditional.toLocaleString()}{' '}
+                  · คงเหลือ{' '}
+                  <strong style={{ color: fin.balance > 0 ? '#dc2626' : '#15803d' }}>
+                    ฿{fin.balance.toLocaleString()}
+                  </strong>
+                </div>
+                {booking.paidDate && (
+                  <div style={{ fontSize: 11, color: '#64748b' }}>
+                    ชำระโดย {PAYMENT_METHOD_LABELS[booking.paymentMethod] || booking.paymentMethod} เมื่อ{' '}
+                    {formatDateShort(booking.paidDate)}
+                  </div>
+                )}
+              </Descriptions.Item>
+              {fin.internalCost > 0 && (
+                <Descriptions.Item label="ต้นทุนภายใน">
+                  <Text strong style={{ color: '#0369a1' }}>
+                    ฿{fin.internalCost.toLocaleString()}
+                  </Text>
+                  <div style={{ fontSize: 11, color: '#64748b' }}>
+                    ดำน้ำ {booking.diveGuests} คน × ฿{booking.diveRate} · อาหาร {booking.foodGuests}{' '}
+                    คน × {booking.foodNights} คืน × ฿{booking.foodRate}
+                  </div>
+                </Descriptions.Item>
+              )}
+              {(booking.customerAddress || booking.customerTaxId) && (
+                <Descriptions.Item label="ข้อมูลใบเสร็จบริษัท">
+                  <div style={{ fontSize: 12 }}>
+                    {booking.customerAddress && <div>{booking.customerAddress}</div>}
+                    {booking.customerTaxId && (
+                      <div>
+                        เลขผู้เสียภาษี: {booking.customerTaxId}{' '}
+                        {booking.customerBranch ? `(${booking.customerBranch})` : ''}
+                      </div>
+                    )}
+                  </div>
+                </Descriptions.Item>
+              )}
+            </>
+          )}
+
           <Descriptions.Item label="หมายเหตุ">
             {booking.note ? <Text>{booking.note}</Text> : <Text type="secondary">ไม่มีหมายเหตุ</Text>}
           </Descriptions.Item>
@@ -229,6 +302,26 @@ export const BookingDetailDrawer: React.FC<BookingDetailDrawerProps> = ({
             </Text>
           </Descriptions.Item>
         </Descriptions>
+
+        {role === 'admin' && relatedDocs.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <Text strong style={{ fontSize: 13 }}>
+              เอกสารที่ออกแล้ว ({relatedDocs.length})
+            </Text>
+            <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {relatedDocs.map((doc) => (
+                <Button
+                  key={doc.id}
+                  size="small"
+                  icon={<FileTextOutlined />}
+                  onClick={() => onOpenDocument?.(booking, doc)}
+                >
+                  {doc.docNo}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <Divider />
 
